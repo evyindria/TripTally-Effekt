@@ -9,8 +9,8 @@ type Cents = Int
 
 record Person(id: PersonId, name: String) //unsure if ID really needed but it mikght be easier later
 record Share(person: PersonId, amount: Cents)
-record Expense(id: Int, payer: PersonId, description: String, shares: List[Share])
-record Payment(id: Int, from: PersonId, to: PersonId, amount: Cents)
+record Expense(id: Int, payer: PersonId, description: String, shares: List[Share]) //shares only contains payer if he benefited too
+record Payment(id: Int, from: PersonId, to: PersonId, amount: Cents) // from=debtor, to=creditor --> money has been transfered to settle a debt (partially)
 record Trip(
   people: List[Person],
   expenses: List[Expense],
@@ -20,3 +20,40 @@ record Trip(
   nextPaymentId: Int
 )
 record Debt(from: PersonId, to: PersonId, amount: Cents)
+
+/// Looks up a travelers ID by their exact name
+/// Returns None() if there is no traveler with this name
+def findId(trip: Trip, name: String): Option[PersonId] =
+  findIdByName(trip.people, name)
+
+def findIdByName(people: List[Person], name: String): Option[PersonId] =
+  people match {
+    case Nil() => None()
+    case Cons(person, rest) =>
+      if (person.name == name) Some(person.id) else findIdByName(rest, name)
+  }
+
+/// Looks up a travelers name by their ID
+/// Returns None() if there is no traveler with this ID
+def findName(trip: Trip, id: PersonId): Option[String] =
+  findNameByID(trip.people, id)
+
+def findNameByID(people: List[Person], id: PersonId): Option[String] =
+  people match {
+    case Nil() => None()
+    case Cons(person, rest) =>
+      if (person.id == id) Some(person.name) else findNameByID(rest, id)
+  }
+
+///Sum of all shares of an expense (cents)
+def total(expense: Expense): Cents =
+  expense.shares.foldLeft(0) { (sum, share) => sum + share.amount }
+
+/// formats amounts initially in cents for a better human-readable output (string)
+def formatCents(amount: Cents): String = {
+  val sign = if (amount < 0) "-" else ""
+  val abs = if (amount < 0) 0 - amount else amount
+  val cents = mod(abs, 100)
+  val padding = if (cents < 10) "0" else ""
+  sign ++ (abs / 100).show ++ "." ++ padding ++ cents.show ++ " €"
+}
