@@ -32,6 +32,7 @@ def main() = {
     assertEqual(errorOf { splitExpense(londonTrip, 100, [], [7]) }, "Unknown person")
     assertEqual(errorOf { splitExpense(londonTrip, 100, [Share(0, 150)], [1]) }, "Amounts don't add up to the total")
     assertEqual(errorOf { splitExpense(londonTrip, 100, [Share(0, 150)], [0]) }, "Participants must be unique")
+    assertEqual(errorOf { splitExpense(londonTrip, 100, [Share(0, 100)], [1]) }, "Leftover traveler but no rest to split")
   }
 
   test("split Equally handles leftovers") {

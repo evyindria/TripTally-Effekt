@@ -22,19 +22,21 @@ record Debt(from: PersonId, to: PersonId, amount: Cents)
 
 type ValidationError {
   NegAmount()
-  NoParticipants()
-  DuplicateParticipant()
-  UnknownParticipant()
+  NoTravelers()
+  DuplicateTraveler()
+  UnknownTraveler()
   AmountWrong()
+  LeftoverTravelerNoRest()
 }
 
 /// The text shown to the user for each error 
 def errorMessage(error: ValidationError): String = error match {
   case NegAmount() => "Amount must be above 0"
-  case NoParticipants() => "Select at least one person"
-  case DuplicateParticipant() => "Participants must be unique"
-  case UnknownParticipant() => "Unknown person"
+  case NoTravelers() => "Select at least one person"
+  case DuplicateTraveler() => "Travelers must be unique"
+  case UnknownTraveler() => "Unknown person"
   case AmountWrong() => "Amounts don't add up to the total"
+  case LeftoverTravelerNoRest() => "Leftover traveler but no rest to split"
 }
 
 /// Looks up a travelers ID by their exact name
@@ -112,14 +114,15 @@ def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[Per
     ids = Cons(share.person, ids)
   }
 
-  if (ids.size == 0) do throw(NoParticipants())
-  if (hasDuplicates(ids)) do throw(DuplicateParticipant())
+  if (ids.size == 0) do throw(NoTravelers())
+  if (hasDuplicates(ids)) do throw(DuplicateTraveler())
   ids.foreach { id =>
-    if (findName(trip, id).isEmpty) do throw(UnknownParticipant())
+    if (findName(trip, id).isEmpty) do throw(UnknownTraveler())
   }
 
   val remaining = amount - fixedSum
   if (remaining < 0) do throw(AmountWrong())
+  if (remaining == 0 && others.size > 0) do throw(LeftoverTravelerNoRest())
   if (others.size == 0) {
     if (remaining > 0) do throw(AmountWrong())
     fixed
