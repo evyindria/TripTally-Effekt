@@ -6,16 +6,17 @@ import src/lib
 def errorOf { program: => List[Share] / throw[ValidationError] }: String =
   try { program(); "no error" }
   with throw[ValidationError] { error => errorMessage(error) }
-  
-def main() = mainSuite("lib") {
-  test("Hello world") {
-    assert(helloWorld(), "Hello, world!")
-  }
+
+def main() = {
+  val traveler1 = Person(0, "Alice")
+  val traveler2 = Person(1, "Bob")
+  val traveler3 = Person(2, "Charlie")
+  val travelers = [traveler1, traveler2, traveler3]
+  val londonTrip = Trip(travelers, [], [], 3, 0, 0)
+
+  mainSuite("lib") {
 
   test("total, findId and formatCents") {
-    val traveler1 = Person(0, "Alice")
-    val traveler2 = Person(1, "Bob")
-    val londonTrip = Trip([traveler1, traveler2], [], [], 2, 0, 0)
     val aliceID = findId(londonTrip, "Alice") match {
       case Some(id) => 
         val dinner = Expense(0, id, "Dinner", [Share(0, 2000), Share(1, 1800)])
@@ -24,12 +25,18 @@ def main() = mainSuite("lib") {
     }
   }
 
-  test("splitExpenses: invalid input is handled") {
-    val traveler1 = Person(0, "Alice")
-    val trip = Trip([traveler1], [], [], 1, 0, 0)
-    assertEqual(errorOf { splitExpense(trip, 0, [], [0]) }, "Amount must be above 0")
-    assertEqual(errorOf { splitExpense(trip, 100, [], []) }, "Select at least one person")
-    assertEqual(errorOf { splitExpense(trip, 100, [], [0, 0]) }, "Participants must be unique")
-    assertEqual(errorOf { splitExpense(trip, 100, [], [7]) }, "Unknown person")
+  test("splitExpenses - invalid input is handled") {
+    assertEqual(errorOf { splitExpense(londonTrip, 0, [], [0]) }, "Amount must be above 0")
+    assertEqual(errorOf { splitExpense(londonTrip, 100, [], []) }, "Select at least one person")
+    assertEqual(errorOf { splitExpense(londonTrip, 100, [], [0, 0]) }, "Participants must be unique")
+    assertEqual(errorOf { splitExpense(londonTrip, 100, [], [7]) }, "Unknown person")
+    assertEqual(errorOf { splitExpense(londonTrip, 100, [Share(0, 150)], [1]) }, "Amounts don't add up to the total")
+    assertEqual(errorOf { splitExpense(londonTrip, 100, [Share(0, 150)], [0]) }, "Participants must be unique")
   }
+
+  test("split Equally handles leftovers") {
+    val shareList = splitEqually(1000, [0, 1, 2])
+    assertEqual(shareList, [Share(0, 334), Share(1, 333), Share(2, 333)])
+  }
+}
 }
