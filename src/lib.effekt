@@ -1,3 +1,132 @@
 module src/lib
 
-def helloWorld(): String = "Hello, world!"
+import list
+import exception
+
+type PersonId = Int
+type Cents = Int
+
+record Person(id: PersonId, name: String) //unsure if ID really needed but it mikght be easier later
+record Share(person: PersonId, amount: Cents)
+record Expense(id: Int, payer: PersonId, description: String, shares: List[Share]) //shares only contains payer if he benefited too
+record Payment(id: Int, from: PersonId, to: PersonId, amount: Cents) // from=debtor, to=creditor --> money has been transfered to settle a debt (partially)
+record Trip(
+  people: List[Person],
+  expenses: List[Expense],
+  payments: List[Payment],
+  nextPersonId: PersonId,
+  nextExpenseId: Int,
+  nextPaymentId: Int
+)
+record Debt(from: PersonId, to: PersonId, amount: Cents)
+
+type ValidationError {
+  NegAmount()
+  NoTravelers()
+  DuplicateTraveler()
+  UnknownTraveler()
+  AmountWrong()
+  LeftoverTravelerNoRest()
+}
+
+/// The text shown to the user for each error 
+def errorMessage(error: ValidationError): String = error match {
+  case NegAmount() => "Amount must be above 0"
+  case NoTravelers() => "Select at least one person"
+  case DuplicateTraveler() => "Travelers must be unique"
+  case UnknownTraveler() => "Unknown person"
+  case AmountWrong() => "Amounts don't add up to the total"
+  case LeftoverTravelerNoRest() => "Leftover traveler but no rest to split"
+}
+
+/// Looks up a travelers ID by their exact name
+/// Returns None() if there is no traveler with this name
+def findId(trip: Trip, name: String): Option[PersonId] =
+  findIdByName(trip.people, name)
+
+def findIdByName(people: List[Person], name: String): Option[PersonId] =
+  people match {
+    case Nil() => None()
+    case Cons(person, rest) =>
+      if (person.name == name) Some(person.id) else findIdByName(rest, name)
+  }
+
+/// Looks up a travelers name by their ID
+/// Returns None() if there is no traveler with this ID
+def findName(trip: Trip, id: PersonId): Option[String] =
+  findNameByID(trip.people, id)
+
+def findNameByID(people: List[Person], id: PersonId): Option[String] =
+  people match {
+    case Nil() => None()
+    case Cons(person, rest) =>
+      if (person.id == id) Some(person.name) else findNameByID(rest, id)
+  }
+
+///Sum of all shares of an expense (cents)
+def total(expense: Expense): Cents =
+  expense.shares.foldLeft(0) { (sum, share) => sum + share.amount }
+
+/// formats amounts initially in cents for a better human-readable output (string)
+def formatCents(amount: Cents): String = {
+  val sign = if (amount < 0) "-" else ""
+  val abs = if (amount < 0) 0 - amount else amount
+  val cents = mod(abs, 100)
+  val padding = if (cents < 10) "0" else ""
+  sign ++ (abs / 100).show ++ "." ++ padding ++ cents.show ++ " €"
+}
+
+/// Splits 'amount' cents equally as the deafult case. 
+/// Leftover cents go to the first x people in the list.
+/// 'among'= split among who; must not be empty.
+def splitEqually(amount: Cents, among: List[PersonId]): List[Share] = {
+  val base = amount / among.size
+  val leftover = mod(amount, among.size)
+  def centsGo(ids: List[PersonId], index: Int): List[Share] = ids match {
+    case Nil() => Nil()
+    case Cons(id, rest) =>
+      val extra = if (index < leftover) 1 else 0
+      Cons(Share(id, base + extra), centsGo(rest, index + 1))
+  }
+  centsGo(among, 0)
+
+}
+
+///Checks for duplicate PersonIds.
+def hasDuplicates(ids: List[PersonId]): Bool = ids match {
+  case Nil() => false
+  case Cons(id, rest) =>
+    contains(rest, id) { (a, b) => a == b } || hasDuplicates(rest)
+  }
+
+/// Validates an expense and returns its shares.
+/// 'fixed' are explicit amounts.
+/// What is left of 'amount' is split equally among 'others'.
+/// Throws if something is left and 'others' is empty.
+def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[PersonId]): List[Share] / throw[ValidationError] = {
+  if (amount <= 0) do throw(NegAmount())
+
+  var fixedSum = 0
+  var ids = others
+  fixed.foreach { share =>
+    if (share.amount <= 0) do throw(NegAmount())
+    fixedSum = fixedSum + share.amount
+    ids = Cons(share.person, ids)
+  }
+
+  if (ids.size == 0) do throw(NoTravelers())
+  if (hasDuplicates(ids)) do throw(DuplicateTraveler())
+  ids.foreach { id =>
+    if (findName(trip, id).isEmpty) do throw(UnknownTraveler())
+  }
+
+  val remaining = amount - fixedSum
+  if (remaining < 0) do throw(AmountWrong())
+  if (remaining == 0 && others.size > 0) do throw(LeftoverTravelerNoRest())
+  if (others.size == 0) {
+    if (remaining > 0) do throw(AmountWrong())
+    fixed
+  } else {
+    fixed.append(splitEqually(remaining, others))
+  }
+}
