@@ -1,6 +1,7 @@
 module src/lib
 
 import list
+import exception
 
 def helloWorld(): String = "Hello, world!"
 
@@ -20,6 +21,14 @@ record Trip(
   nextPaymentId: Int
 )
 record Debt(from: PersonId, to: PersonId, amount: Cents)
+
+type ValidationError {
+  NonPositiveAmount()
+  NoParticipants()
+  DuplicateParticipant()
+  UnknownParticipant()
+  AmountWrong()
+}
 
 /// Looks up a travelers ID by their exact name
 /// Returns None() if there is no traveler with this name
@@ -56,4 +65,50 @@ def formatCents(amount: Cents): String = {
   val cents = mod(abs, 100)
   val padding = if (cents < 10) "0" else ""
   sign ++ (abs / 100).show ++ "." ++ padding ++ cents.show ++ " €"
+}
+
+/// Splits 'amount' cents equally as the deafult case. 
+/// Leftover cents go to the first x people in the list.
+/// 'among'= split among who; must not be empty.
+def splitEqually(amount: Cents, among: List[PersonId]): List[Share] = {
+  val base = amount / among.size
+  val leftover = mod(amount, among.size)
+  def go(ids: List[PersonId], index: Int): List[Share] = ids match {
+    case Nil() => Nil()
+    case Cons(id, rest) =>
+      val extra = if (index < leftover) 1 else 0
+      Cons(Share(id, base + extra), go(rest, index + 1))
+  }
+  go(among, 0)
+
+}
+
+/// Validates an expense and returns its shares.
+/// 'fixed' are explicit amounts. 
+/// What is left of 'amount'is split equally among 'others'.
+def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[PersonId]): List[Share] / Exception[ValidationError] = {
+  if (amount <= 0) do raise(NonPositiveAmount(), "Amount must be above 0")
+
+  var fixedSum = 0
+  var ids = others
+  fixed.foreach { share =>
+    if (share.amount <= 0) do raise(NonPositiveAmount(), "Amount must be above 0")
+    fixedSum = fixedSum + share.amount
+    ids = Cons(share.person, ids)
+  }
+
+  if (ids.size == 0) do raise(NoParticipants(), "Select at least one person")
+  //TODO: check for duplicates in fixed and others
+  ids.foreach { id =>
+    if (findPerson(trip, id).isEmpty) do raise(UnknownParticipant(), "Unknown person")
+  }
+
+  val remaining = amount - fixedSum
+  if (remaining < 0) do raise(AmountWrong(), "Amounts are higher than the total")
+  if (others.size == 0) {
+    if (remaining > 0) do raise(NoParticipants(), "Nobody to take the rest")
+    fixed //TODO: remaining booked to creditor?
+  } else {
+    fixed.append(splitEqually(remaining, others))
+  }
 }

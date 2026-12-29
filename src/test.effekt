@@ -8,7 +8,7 @@ def main() = mainSuite("lib") {
     assert(helloWorld(), "Hello, world!")
   }
 
-  test("total and formatting") {
+  test("total, findId and formatCents") {
     val traveler1 = Person(0, "Alice")
     val traveler2 = Person(1, "Bob")
     val londonTrip = Trip([traveler1, traveler2], [], [], 2, 0, 0)
