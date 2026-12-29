@@ -7,4 +7,16 @@ def main() = mainSuite("lib") {
   test("Hello world") {
     assert(helloWorld(), "Hello, world!")
   }
+
+  test("total and formatting") {
+    val traveler1 = Person(0, "Alice")
+    val traveler2 = Person(1, "Bob")
+    val londonTrip = Trip([traveler1, traveler2], [], [], 2, 0, 0)
+    val aliceID = findId(londonTrip, "Alice") match {
+      case Some(id) => 
+        val dinner = Expense(0, id, "Dinner", [Share(0, 2000), Share(1, 1800)])
+        assertEqual(formatCents(dinner.total), "38.00 €")
+      case None() => assertTrue(false, "Alice should exist")
+    }
+  }
 }
