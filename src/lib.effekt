@@ -73,19 +73,26 @@ def formatCents(amount: Cents): String = {
 def splitEqually(amount: Cents, among: List[PersonId]): List[Share] = {
   val base = amount / among.size
   val leftover = mod(amount, among.size)
-  def go(ids: List[PersonId], index: Int): List[Share] = ids match {
+  def centsGo(ids: List[PersonId], index: Int): List[Share] = ids match {
     case Nil() => Nil()
     case Cons(id, rest) =>
       val extra = if (index < leftover) 1 else 0
-      Cons(Share(id, base + extra), go(rest, index + 1))
+      Cons(Share(id, base + extra), centsGo(rest, index + 1))
   }
-  go(among, 0)
+  centsGo(among, 0)
 
 }
 
+///Checks for duplicate PersonIds.
+def hasDuplicates(ids: List[PersonId]): Bool = ids match {
+  case Nil() => false
+  case Cons(id, rest) =>
+    contains(rest, id) { (a, b) => a == b } || hasDuplicates(rest)
+  }
+
 /// Validates an expense and returns its shares.
 /// 'fixed' are explicit amounts. 
-/// What is left of 'amount'is split equally among 'others'.
+/// What is left of 'amount'is split equally among 'others', if anything is left and 'others' is empty.
 def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[PersonId]): List[Share] / Exception[ValidationError] = {
   if (amount <= 0) do raise(NonPositiveAmount(), "Amount must be above 0")
 
@@ -98,7 +105,7 @@ def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[Per
   }
 
   if (ids.size == 0) do raise(NoParticipants(), "Select at least one person")
-  //TODO: check for duplicates in fixed and others
+  if (hasDuplicates(ids)) do raise(DuplicateParticipants(), "Participants must be unique")
   ids.foreach { id =>
     if (findPerson(trip, id).isEmpty) do raise(UnknownParticipant(), "Unknown person")
   }
@@ -107,7 +114,7 @@ def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[Per
   if (remaining < 0) do raise(AmountWrong(), "Amounts are higher than the total")
   if (others.size == 0) {
     if (remaining > 0) do raise(NoParticipants(), "Nobody to take the rest")
-    fixed //TODO: remaining booked to creditor?
+    fixed //TODO: remaining booked to creditor or just error?
   } else {
     fixed.append(splitEqually(remaining, others))
   }
