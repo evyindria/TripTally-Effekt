@@ -3,6 +3,10 @@ module src/test
 import test
 import src/lib
 
+def errorOf { program: => List[Share] / throw[ValidationError] }: String =
+  try { program(); "no error" }
+  with throw[ValidationError] { error => errorMessage(error) }
+  
 def main() = mainSuite("lib") {
   test("Hello world") {
     assert(helloWorld(), "Hello, world!")
@@ -18,5 +22,14 @@ def main() = mainSuite("lib") {
         assertEqual(formatCents(dinner.total), "38.00 €")
       case None() => assertTrue(false, "Alice should exist")
     }
+  }
+
+  test("splitExpenses: invalid input is handled") {
+    val traveler1 = Person(0, "Alice")
+    val trip = Trip([traveler1], [], [], 1, 0, 0)
+    assertEqual(errorOf { splitExpense(trip, 0, [], [0]) }, "Amount must be above 0")
+    assertEqual(errorOf { splitExpense(trip, 100, [], []) }, "Select at least one person")
+    assertEqual(errorOf { splitExpense(trip, 100, [], [0, 0]) }, "Participants must be unique")
+    assertEqual(errorOf { splitExpense(trip, 100, [], [7]) }, "Unknown person")
   }
 }

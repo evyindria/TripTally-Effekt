@@ -23,11 +23,20 @@ record Trip(
 record Debt(from: PersonId, to: PersonId, amount: Cents)
 
 type ValidationError {
-  NonPositiveAmount()
+  NegAmount()
   NoParticipants()
   DuplicateParticipant()
   UnknownParticipant()
   AmountWrong()
+}
+
+/// The text shown to the user for each error 
+def errorMessage(error: ValidationError): String = error match {
+  case NegAmount() => "Amount must be above 0"
+  case NoParticipants() => "Select at least one person"
+  case DuplicateParticipant() => "Participants must be unique"
+  case UnknownParticipant() => "Unknown person"
+  case AmountWrong() => "Amounts don't add up to the total"
 }
 
 /// Looks up a travelers ID by their exact name
@@ -91,30 +100,31 @@ def hasDuplicates(ids: List[PersonId]): Bool = ids match {
   }
 
 /// Validates an expense and returns its shares.
-/// 'fixed' are explicit amounts. 
-/// What is left of 'amount'is split equally among 'others', if anything is left and 'others' is empty.
-def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[PersonId]): List[Share] / Exception[ValidationError] = {
-  if (amount <= 0) do raise(NonPositiveAmount(), "Amount must be above 0")
+/// 'fixed' are explicit amounts.
+/// What is left of 'amount' is split equally among 'others'.
+/// Throws if something is left and 'others' is empty.
+def splitExpense(trip: Trip, amount: Cents, fixed: List[Share], others: List[PersonId]): List[Share] / throw[ValidationError] = {
+  if (amount <= 0) do throw(NegAmount())
 
   var fixedSum = 0
   var ids = others
   fixed.foreach { share =>
-    if (share.amount <= 0) do raise(NonPositiveAmount(), "Amount must be above 0")
+    if (share.amount <= 0) do throw(NegAmount())
     fixedSum = fixedSum + share.amount
     ids = Cons(share.person, ids)
   }
 
-  if (ids.size == 0) do raise(NoParticipants(), "Select at least one person")
-  if (hasDuplicates(ids)) do raise(DuplicateParticipants(), "Participants must be unique")
+  if (ids.size == 0) do throw(NoParticipants())
+  if (hasDuplicates(ids)) do throw(DuplicateParticipant())
   ids.foreach { id =>
-    if (findPerson(trip, id).isEmpty) do raise(UnknownParticipant(), "Unknown person")
+    if (findName(trip, id).isEmpty) do throw(UnknownParticipant())
   }
 
   val remaining = amount - fixedSum
-  if (remaining < 0) do raise(AmountWrong(), "Amounts are higher than the total")
+  if (remaining < 0) do throw(AmountWrong())
   if (others.size == 0) {
-    if (remaining > 0) do raise(NoParticipants(), "Nobody to take the rest")
-    fixed //TODO: remaining booked to creditor or just error?
+    if (remaining > 0) do throw(AmountWrong())
+    fixed
   } else {
     fixed.append(splitEqually(remaining, others))
   }
