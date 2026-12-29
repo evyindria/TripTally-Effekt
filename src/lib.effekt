@@ -1,3 +1,22 @@
 module src/lib
 
+import list
+
 def helloWorld(): String = "Hello, world!"
+
+type PersonId = Int
+type Cents = Int
+
+record Person(id: PersonId, name: String) //unsure if ID really needed but it mikght be easier later
+record Share(person: PersonId, amount: Cents)
+record Expense(id: Int, payer: PersonId, description: String, shares: List[Share])
+record Payment(id: Int, from: PersonId, to: PersonId, amount: Cents)
+record Trip(
+  people: List[Person],
+  expenses: List[Expense],
+  payments: List[Payment],
+  nextPersonId: PersonId,
+  nextExpenseId: Int,
+  nextPaymentId: Int
+)
+record Debt(from: PersonId, to: PersonId, amount: Cents)
